@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/build.mjs"
+  command = "unzip -q -o Strata-GitHub-Netlify-Ready.zip -d .strata-source && cp -R .strata-source/Strata/web .strata-source/Strata/netlify .strata-source/Strata/snapshots .strata-source/Strata/scripts .strata-source/Strata/tests . && node scripts/build.mjs"
   publish = "dist"
 
 [build.environment]
