@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{Strata-GitHub-Netlify-Ready.zip,instruments.json,Strata-XAUUSD.pine}",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {"source": "/", "destination": "/api?__strata_path=/"},
+    {"source": "/:file", "destination": "/api?__strata_path=/:file"}
+  ]
+}
