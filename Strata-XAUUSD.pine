@@ -1,0 +1,67 @@
+//@version=6
+indicator("Strata XAUUSD | Confirmed signals", overlay=true, max_lines_count=10, max_labels_count=10)
+width = input.int(3, "Swing window", minval=1, maxval=20)
+showEma = input.bool(false, "Show EMA 20")
+showLevels = input.bool(true, "Show last signal levels")
+atrFactor = input.float(1.5, "Stop distance in ATR", minval=0.1, step=0.1)
+rr = input.float(2.0, "Reward / risk", minval=0.1, step=0.1)
+longColor = color.rgb(24, 176, 132)
+shortColor = color.rgb(232, 69, 92)
+entryColor = color.rgb(119, 92, 236)
+var float activeHigh = na
+var float activeLow = na
+var int bias = 0
+ph = ta.pivothigh(high, width, width)
+pl = ta.pivotlow(low, width, width)
+if barstate.isconfirmed
+    if not na(ph)
+        activeHigh := ph
+    if not na(pl)
+        activeLow := pl
+    if not na(activeHigh) and close > activeHigh
+        bias := 1
+        activeHigh := na
+    if not na(activeLow) and close < activeLow
+        bias := -1
+        activeLow := na
+
+ema = ta.ema(close, 20)
+priorHigh = ta.highest(high[1], 5)
+priorLow = ta.lowest(low[1], 5)
+tr = ta.tr(false)
+trSum = ta.cum(nz(tr))
+atr = (trSum - nz(trSum[14])) / math.max(1, math.min(14, bar_index))
+risk = atr * atrFactor
+ready = barstate.isconfirmed and bar_index >= 11 and risk > 0
+buy = ready and bias == 1 and close > priorHigh and close > ema
+sell = ready and bias == -1 and close < priorLow and close < ema
+plot(showEma ? ema : na, "EMA 20", color=color.orange)
+plotshape(buy, title="Buy signal", style=shape.labelup, location=location.belowbar, color=longColor, text="BUY", textcolor=color.white, size=size.tiny)
+plotshape(sell, title="Sell signal", style=shape.labeldown, location=location.abovebar, color=shortColor, text="SELL", textcolor=color.white, size=size.tiny)
+
+var array<line> guides = array.new_line()
+var array<label> badges = array.new_label()
+level(float price, string caption, color shade) =>
+    array.push(guides, line.new(bar_index, price, bar_index+5, price, color=shade, width=2))
+    array.push(badges, label.new(bar_index+5, price, caption+"  "+str.tostring(price, format.mintick), style=label.style_label_left, textcolor=color.white, color=shade))
+
+if buy or sell
+    direction = buy ? 1 : -1
+    action = buy ? "BUY" : "SELL"
+    entry = close
+    stop = math.round_to_mintick(entry - direction * risk)
+    target = math.round_to_mintick(entry + direction * risk * rr)
+    while array.size(guides) > 0
+        line.delete(array.pop(guides))
+        label.delete(array.pop(badges))
+    if showLevels
+        level(entry, action+" entry", entryColor)
+        level(stop, "Stop loss", shortColor)
+        level(target, "Take profit", longColor)
+    message = syminfo.tickerid+" | "+timeframe.period+" | "+action+" | Entry "+str.tostring(entry,format.mintick)+" | SL "+str.tostring(stop,format.mintick)+" | TP "+str.tostring(target,format.mintick)
+    alert(message, alert.freq_once_per_bar_close)
+
+if barstate.islast and array.size(guides) > 0
+    for i = 0 to array.size(guides)-1
+        line.set_x2(array.get(guides,i), bar_index+5)
+        label.set_x(array.get(badges,i), bar_index+5)
